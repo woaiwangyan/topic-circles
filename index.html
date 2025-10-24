@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>视频情绪曲线编辑器</title>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+      * {
+          margin: 0;
+          padding: 0;
+          box-sizing: border-box;
+      }
+
+      body {
+          font-family: 'Caveat', cursive, -apple-system, sans-serif;
+          background: linear-gradient(135deg, #fdfbf7 0%, #f7f3e8 100%);
+          min-height: 100vh;
+          padding: 20px;
+      }
+
+      .container {
+          max-width: 1400px;
+          margin: 0 auto;
+      }
+
+      h1 {
+          text-align: center;
+          font-size: 42px;
+          color: #333;
+          margin-bottom: 10px;
+          text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+      }
+
+      .subtitle {
+          text-align: center;
+          font-size: 20px;
+          color: #666;
+          margin-bottom: 30px;
+      }
+
+      .toolbar {
+          background: rgba(255,255,255,0.9);
+          border: 3px solid #333;
+          border-radius: 15px;
+          padding: 20px;
+          margin-bottom: 20px;
+          display: flex;
+          gap: 15px;
+          flex-wrap: wrap;
+          align-items: center;
+          box-shadow: 4px 4px 0px rgba(0,0,0,0.2);
+      }
+
+      .btn {
+          font-family: 'Caveat', cursive;
+          font-size: 20px;
+          font-weight: bold;
+          padding: 10px 20px;
+          border: 3px solid #333;
+          border-radius: 10px;
+          background: white;
+          cursor: pointer;
+          transition: all 0.2s;
+          box-shadow: 3px 3px 0px rgba(0,0,0,0.2);
+      }
+
+      .btn:hover {
+          transform: translate(2px, 2px);
+          box-shadow: 1px 1px 0px rgba(0,0,0,0.2);
+      }
+
+      .btn.primary { background: #FFD93D; }
+      .btn.success { background: #6BCB77; }
+      .btn.danger { background: #FF6B6B; }
+      .btn.info { background: #4ECDC4; }
+
+      label {
+          font-size: 22px;
+          color: #333;
+          margin-left: 10px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+      }
+
+      input[type="checkbox"] {
+          width: 25px;
+          height: 25px;
+          cursor: pointer;
+      }
+
+      .canvas-container {
+          background: white;
+          border: 4px solid #333;
+          border-radius: 15px;
+          padding: 20px;
+          box-shadow: 6px 6px 0px rgba(0,0,0,0.15);
+          position: relative;
+      }
+
+      #canvas {
+          width: 100%;
+          height: 600px;
+          display: block;
+          cursor: crosshair;
+      }
+
+      .edit-panel {
+          position: fixed;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          background: white;
+          border: 3px solid #333;
+          border-radius: 12px;
+          padding: 25px;
+          box-shadow: 8px 8px 0px rgba(0,0,0,0.2);
+          z-index: 1000;
+          min-width: 400px;
+          max-height: 80vh;
+          overflow-y: auto;
+      }
+
+      .edit-panel h3 {
+          font-size: 28px;
+          margin-bottom: 20px;
+          color: #333;
+      }
+
+      .edit-panel label {
+          display: block;
+          font-size: 20px;
+          margin-bottom: 8px;
+          color: #555;
+      }
+
+      .edit-panel input[type="text"] {
+          width: 100%;
+          padding: 12px;
+          font-family: 'Caveat', cursive;
+          font-size: 18px;
+          border: 2px solid #333;
+          border-radius: 8px;
+          margin-bottom: 18px;
+      }
+
+      .emotion-tags {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-bottom: 15px;
+      }
+
+      .emotion-tag {
+          padding: 8px 15px;
+          border: 2px solid #333;
+          border-radius: 20px;
+          font-size: 16px;
+          cursor: pointer;
+          transition: all 0.2s;
+          background: white;
+      }
+
+      .emotion-tag.selected {
+          background: #FFD93D;
+          transform: scale(1.05);
+      }
+
+      .emotion-tag:hover {
+          transform: translateY(-2px);
+          box-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+      }
+
+      .selected-emotions {
+          margin-bottom: 15px;
+          padding: 12px;
+          background: #f9f9f9;
+          border-radius: 8px;
+          min-height: 40px;
+      }
+
+      .selected-emotion-item {
+          display: inline-block;
+          padding: 6px 12px;
+          margin: 4px;
+          background: white;
+          border: 2px solid #333;
+          border-radius: 15px;
+          font-size: 16px;
+      }
+
+      .selected-emotion-item .remove {
+          margin-left: 8px;
+          cursor: pointer;
+          color: #e74c3c;
+          font-weight: bold;
+      }
+
+      .edit-panel-buttons {
+          display: flex;
+          gap: 12px;
+          margin-top: 20px;
+      }
+
+      .edit-panel-buttons .btn {
+          flex: 1;
+          font-size: 18px;
+      }
+
+      .instructions {
+          background: rgba(255,255,255,0.8);
+          border: 3px solid #333;
+          border-radius: 12px;
+          padding: 20px;
+          margin-top: 20px;
+          font-size: 18px;
+          line-height: 1.8;
+      }
+
+      .instructions h3 {
+          font-size: 26px;
+          margin-bottom: 12px;
+      }
+
+      .instructions ul {
+          list-style: none;
+          padding-left: 0;
+      }
+
+      .instructions li {
+          margin-bottom: 10px;
+          padding-left: 30px;
+          position: relative;
+      }
+
+      .instructions li:before {
+          content: "✓";
+          position: absolute;
+          left: 0;
+          color: #6BCB77;
+          font-weight: bold;
+          font-size: 20px;
+      }
+
+      .overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          background: rgba(0,0,0,0.5);
+          z-index: 999;
+          display: none;
+      }
+
+      .overlay.active {
+          display: block;
+      }
+
+      .emotion-categories {
+          margin-bottom: 20px;
+      }
+
+      .category-title {
+          font-size: 18px;
+          font-weight: bold;
+          color: #555;
+          margin: 15px 0 10px 0;
+      }
+  </style>
+</head>
+<body>
+  <div class="container">
+      <h1>   视频情绪曲线编辑器   </h1>
+      <p class="subtitle">为你的短视频规划完美的情绪起伏</p>
+
+      <div class="toolbar">
+          <button class="btn primary" id="addBtn">➕ 添加情绪点</button>
+          <button class="btn danger" id="clearBtn">  ️ 清空画布</button>
+          <button class="btn success" id="exportPngBtn">   导出PNG</button>
+          <button class="btn info" id="exportSvgBtn">   导出SVG</button>
+          <label>
+              <input type="checkbox" id="gridToggle" checked>
+              显示网格
+          </label>
+      </div>
+
+      <div class="canvas-container">
+          <canvas id="canvas"></canvas>
+      </div>
+
+      <div class="instructions">
+          <h3>   使用说明</h3>
+          <ul>
+              <li>点击"添加情绪点"按钮,然后在画布上点击添加情绪点</li>
+              <li>拖动情绪点可以调整时间和情绪强度</li>
+              <li>点击情绪点可以编辑情绪(支持多选)和触发点描述</li>
+              <li>右键点击情绪点可以删除</li>
+              <li>横轴代表时间进度(0%-100%),纵轴代表情绪强度(越高越强烈)</li>
+              <li>同一个点可以设置多个情绪,用"/"分隔显示</li>
+          </ul>
+      </div>
+  </div>
+
+  <div class="overlay" id="overlay"></div>
+
+  <script>
+      const canvas = document.getElementById('canvas');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('overlay');
+
+      let points = [];
+      let selectedPoint = null;
+      let isDragging = false;
+      let isAddMode = false;
+      let showGrid = true;
+      let dragStarted = false;
+
+      const emotionCategories = {
+          '正面情绪': [
+              { name: '平静', color: '#95a5a6' },
+              { name: '愉悦', color: '#f39c12' },
+              { name: '兴奋', color: '#e67e22' },
+              { name: '感动', color: '#e74c3c' },
+              { name: '温暖', color: '#ff7675' },
+              { name: '满足', color: '#fdcb6e' },
+              { name: '自豪', color: '#fab1a0' },
+              { name: '感激', color: '#fd79a8' },
+              { name: '暗爽', color: '#6c5ce7' },
+              { name: '希望', color: '#a29bfe' }
+          ],
+          '好奇探索': [
+              { name: '好奇', color: '#3498db' },
+              { name: '期待', color: '#74b9ff' },
+              { name: '惊讶', color: '#9b59b6' },
+              { name: '懵逼', color: '#576574' },
+              { name: '震惊', color: '#8e44ad' },
+              { name: '疑惑', color: '#6c5ce7' },
+              { name: '困惑', color: '#a29bfe' }
+          ],
+          '紧张压力': [
+              { name: '紧张', color: '#34495e' },
+              { name: '焦虑', color: '#2d3436' },
+              { name: '担忧', color: '#636e72' },
+              { name: '恐惧', color: '#2c3e50' },
+              { name: '不安', color: '#576574' },
+              { name: '无奈', color: '#fab1a0' },
+              { name: '纠结', color: '#95a5a6' }
+          ],
+          '负面情绪': [
+              { name: '悲伤', color: '#7f8c8d' },
+              { name: '失落', color: '#95a5a6' },
+              { name: '愤怒', color: '#c0392b' },
+              { name: '抵触', color: '#636e72' },
+              { name: '不屑', color: '#2d3436' },
+              { name: '不满', color: '#e74c3c' },
+              { name: '沮丧', color: '#636e72' },
+              { name: '后悔', color: '#b2bec3' },
+              { name: '羞愧', color: '#dfe6e9' }
+          ],
+          '特殊情绪': [
+              { name: '搞笑', color: '#1abc9c' },
+              { name: '幽默', color: '#00b894' },
+              { name: '讽刺', color: '#16a085' },
+              { name: '尴尬', color: '#00cec9' },
+              { name: '高潮', color: '#ff6348' },
+              { name: '反转', color: '#fd79a8' },
+              { name: '共鸣', color: '#6c5ce7' }
+          ],
+          '中性状态': [
+              { name: '中性', color: '#b2bec3' },
+              { name: '思考', color: '#636e72' },
+              { name: '疑问', color: '#74b9ff' },
+              { name: '观察', color: '#a29bfe' }
+          ]
+      };
+
+      const allEmotions = Object.values(emotionCategories).flat();
+
+      function resizeCanvas() {
+          const container = canvas.parentElement;
+          canvas.width = container.clientWidth - 40;
+          canvas.height = 600;
+          render();
+      }
+
+      function initExample() {
+          const w = canvas.width;
+          const h = canvas.height;
+          points = [
+              { x: w * 0.08, y: h * 0.5, emotions: ['平静'], trigger: '开场画面', id: 1 },
+              { x: w * 0.17, y: h * 0.4, emotions: ['好奇', '期待'], trigger: '提出问题', id: 2 },
+              { x: w * 0.33, y: h * 0.2, emotions: ['惊讶', '震惊'], trigger: '揭示反常识观点', id: 3 },
+              { x: w * 0.50, y: h * 0.7, emotions: ['紧张', '焦虑'], trigger: '展示问题严重性', id: 4 },
+              { x: w * 0.71, y: h * 0.3, emotions: ['愉悦', '兴奋'], trigger: '给出解决方案', id: 5 },
+              { x: w * 0.88, y: h * 0.1, emotions: ['高潮', '共鸣'], trigger: '行动号召CTA', id: 6 }
+          ];
+          render();
+      }
+
+      function render() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          if (showGrid) drawGrid();
+          drawAxisLabels();
+          if (points.length > 1) drawCurve();
+          points.forEach(point => drawPoint(point));
+      }
+
+      function drawGrid() {
+          ctx.strokeStyle = '#e0e0e0';
+          ctx.lineWidth = 1;
+
+          for (let x = 0; x < canvas.width; x += 50) {
+              ctx.beginPath();
+              ctx.moveTo(x, 0);
+              ctx.lineTo(x, canvas.height);
+              ctx.stroke();
+          }
+
+          for (let y = 0; y < canvas.height; y += 50) {
+              ctx.beginPath();
+              ctx.moveTo(0, y);
+              ctx.lineTo(canvas.width, y);
+              ctx.stroke();
+          }
+
+          ctx.strokeStyle = '#999';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([10, 5]);
+          ctx.beginPath();
+          ctx.moveTo(0, canvas.height / 2);
+          ctx.lineTo(canvas.width, canvas.height / 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+      }
+
+      function drawAxisLabels() {
+          ctx.font = '16px Caveat, cursive';
+          ctx.fillStyle = '#666';
+          
+          // Y轴标签 - 情绪强度
+          ctx.textAlign = 'left';
+          const yLabels = [
+              { y: 50, text: '100%' },
+              { y: canvas.height * 0.25, text: '75%' },
+              { y: canvas.height * 0.5, text: '50%' },
+              { y: canvas.height * 0.75, text: '25%' },
+              { y: canvas.height - 50, text: '0%' }
+          ];
+
+          yLabels.forEach(label => {
+              ctx.fillText(label.text, 10, label.y);
+          });
+
+          // Y轴标题
+          ctx.save();
+          ctx.translate(30, canvas.height / 2);
+          ctx.rotate(-Math.PI / 2);
+          ctx.font = 'bold 18px Caveat, cursive';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#333';
+          ctx.fillText('情绪强度 ↑', 0, 0);
+          ctx.restore();
+
+          // X轴标签 - 时间轴
+          ctx.textAlign = 'center';
+          const timeLabels = ['开始', '25%', '50%', '75%', '结束'];
+          timeLabels.forEach((label, i) => {
+              const x = (canvas.width / 4) * i;
+              ctx.fillText(label, x, canvas.height - 10);
+          });
+
+          // X轴标题
+          ctx.font = 'bold 18px Caveat, cursive';
+          ctx.fillStyle = '#333';
+          ctx.fillText('时间轴 →', canvas.width / 2, canvas.height - 30);
+      }
+
+      function drawCurve() {
+          ctx.strokeStyle = '#333';
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+
+          for (let i = 0; i < points.length - 1; i++) {
+              const curr = points[i];
+              const next = points[i + 1];
+              const cp1x = curr.x + (next.x - curr.x) / 3;
+              const cp1y = curr.y;
+              const cp2x = curr.x + 2 * (next.x - curr.x) / 3;
+              const cp2y = next.y;
+
+              ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, next.x, next.y);
+          }
+
+          ctx.stroke();
+      }
+
+      function drawPoint(point) {
+          const firstEmotion = allEmotions.find(e => e.name === point.emotions[0]);
+          const color = firstEmotion ? firstEmotion.color : '#95a5a6';
+
+          ctx.fillStyle = color;
+          ctx.strokeStyle = '#333';
+          ctx.lineWidth = 3;
+
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          const emotionText = point.emotions.join('/');
+          ctx.font = 'bold 18px Caveat, cursive';
+          ctx.fillStyle = '#333';
+          ctx.textAlign = 'center';
+          ctx.fillText(emotionText, point.x, point.y - 25);
+
+          ctx.font = '16px Caveat, cursive';
+          ctx.fillStyle = '#555';
+          ctx.fillText(point.trigger, point.x, point.y + 35);
+      }
+
+      function getMousePos(e) {
+          const rect = canvas.getBoundingClientRect();
+          return {
+              x: e.clientX - rect.left,
+              y: e.clientY - rect.top
+          };
+      }
+
+      function findPoint(pos) {
+          return points.find(p => {
+              const dx = p.x - pos.x;
+              const dy = p.y - pos.y;
+              return Math.sqrt(dx * dx + dy * dy) < 15;
+          });
+      }
+
+      canvas.addEventListener('mousedown', (e) => {
+          const pos = getMousePos(e);
+          const point = findPoint(pos);
+
+          if (point) {
+              selectedPoint = point;
+              dragStarted = true;
+          }
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+          if (selectedPoint && dragStarted) {
+              isDragging = true;
+              const pos = getMousePos(e);
+              selectedPoint.x = Math.max(30, Math.min(canvas.width - 30, pos.x));
+              selectedPoint.y = Math.max(30, Math.min(canvas.height - 30, pos.y));
+              points.sort((a, b) => a.x - b.x);
+              render();
+          }
+      });
+
+      canvas.addEventListener('mouseup', () => {
+          dragStarted = false;
+          setTimeout(() => isDragging = false, 100);
+      });
+
+      canvas.addEventListener('click', (e) => {
+          if (isDragging) return;
+
+          const pos = getMousePos(e);
+          const point = findPoint(pos);
+
+          if (point) {
+              showEditPanel(point);
+          } else if (isAddMode) {
+              addPoint(pos);
+          }
+      });
+
+      canvas.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          const pos = getMousePos(e);
+          const point = findPoint(pos);
+          if (point) deletePoint(point);
+      });
+
+      function addPoint(pos) {
+          const newPoint = {
+              x: pos.x,
+              y: pos.y,
+              emotions: ['平静'],
+              trigger: '新情绪点',
+              id: Date.now()
+          };
+          points.push(newPoint);
+          points.sort((a, b) => a.x - b.x);
+          render();
+          exitAddMode();
+      }
+
+      function deletePoint(point) {
+          if (confirm('确定要删除这个情绪点吗？')) {
+              points = points.filter(p => p.id !== point.id);
+              render();
+          }
+      }
+
+      function showEditPanel(point) {
+          selectedPoint = point;
+          overlay.classList.add('active');
+
+          const panel = document.createElement('div');
+          panel.className = 'edit-panel';
+          panel.id = 'editPanel';
+
+          let categoriesHTML = '';
+          for (const [category, emotions] of Object.entries(emotionCategories)) {
+              categoriesHTML += `<div class="category-title">${category}</div>`;
+              categoriesHTML += `<div class="emotion-tags">`;
+              emotions.forEach(emotion => {
+                  const isSelected = point.emotions.includes(emotion.name);
+                  categoriesHTML += `<div class="emotion-tag ${isSelected ? 'selected' : ''}" data-emotion="${emotion.name}" style="border-color: ${emotion.color};">${emotion.name}</div>`;
+              });
+              categoriesHTML += `</div>`;
+          }
+
+          panel.innerHTML = `
+              <h3>编辑情绪点</h3>
+              <label>已选择的情绪:</label>
+              <div class="selected-emotions" id="selectedEmotions">
+                  ${point.emotions.map(e => `<span class="selected-emotion-item">${e}<span class="remove" data-emotion="${e}">×</span></span>`).join('')}
+              </div>
+              <label>点击选择情绪(可多选):</label>
+              <div class="emotion-categories">
+                  ${categoriesHTML}
+              </div>
+              <label>触发点描述:</label>
+              <input type="text" id="triggerInput" value="${point.trigger}" placeholder="例如: 开场画面">
+              <div class="edit-panel-buttons">
+                  <button class="btn success" onclick="saveEdit()">保存</button>
+                  <button class="btn" onclick="closeEditPanel()">取消</button>
+              </div>
+          `;
+
+          document.body.appendChild(panel);
+
+          document.querySelectorAll('.emotion-tag').forEach(tag => {
+              tag.addEventListener('click', () => toggleEmotion(tag.dataset.emotion));
+          });
+
+          document.querySelectorAll('.remove').forEach(btn => {
+              btn.addEventListener('click', () => toggleEmotion(btn.dataset.emotion));
+          });
+      }
+
+      function toggleEmotion(emotionName) {
+          if (!selectedPoint) return;
+
+          const index = selectedPoint.emotions.indexOf(emotionName);
+          if (index > -1) {
+              selectedPoint.emotions.splice(index, 1);
+          } else {
+              selectedPoint.emotions.push(emotionName);
+          }
+
+          if (selectedPoint.emotions.length === 0) {
+              selectedPoint.emotions = ['平静'];
+          }
+
+          updateSelectedEmotions();
+      }
+
+      function updateSelectedEmotions() {
+          const container = document.getElementById('selectedEmotions');
+          if (container) {
+              container.innerHTML = selectedPoint.emotions.map(e => 
+                  `<span class="selected-emotion-item">${e}<span class="remove" data-emotion="${e}">×</span></span>`
+              ).join('');
+
+              document.querySelectorAll('.remove').forEach(btn => {
+                  btn.addEventListener('click', () => toggleEmotion(btn.dataset.emotion));
+              });
+          }
+
+          document.querySelectorAll('.emotion-tag').forEach(tag => {
+              if (selectedPoint.emotions.includes(tag.dataset.emotion)) {
+                  tag.classList.add('selected');
+              } else {
+                  tag.classList.remove('selected');
+              }
+          });
+      }
+
+      window.saveEdit = function() {
+          if (!selectedPoint) return;
+          selectedPoint.trigger = document.getElementById('triggerInput').value;
+          closeEditPanel();
+          render();
+      };
+
+      window.closeEditPanel = function() {
+          const panel = document.getElementById('editPanel');
+          if (panel) panel.remove();
+          overlay.classList.remove('active');
+          selectedPoint = null;
+      };
+
+      function enterAddMode() {
+          isAddMode = true;
+          document.getElementById('addBtn').textContent = '✓ 点击画布添加';
+          document.getElementById('addBtn').style.background = '#6BCB77';
+      }
+
+      function exitAddMode() {
+          isAddMode = false;
+          document.getElementById('addBtn').textContent = '➕ 添加情绪点';
+          document.getElementById('addBtn').style.background = '#FFD93D';
+      }
+
+      document.getElementById('addBtn').addEventListener('click', () => {
+          if (isAddMode) exitAddMode();
+          else enterAddMode();
+      });
+
+      document.getElementById('clearBtn').addEventListener('click', () => {
+          if (confirm('确定要清空画布吗？')) {
+              points = [];
+              render();
+          }
+      });
+
+      document.getElementById('gridToggle').addEventListener('change', (e) => {
+          showGrid = e.target.checked;
+          render();
+      });
+
+      document.getElementById('exportPngBtn').addEventListener('click', () => {
+          const link = document.createElement('a');
+          link.download = `情绪曲线_${Date.now()}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+      });
+
+      document.getElementById('exportSvgBtn').addEventListener('click', () => {
+          const svg = canvasToSVG();
+          const blob = new Blob([svg], { type: 'image/svg+xml' });
+          const link = document.createElement('a');
+          link.download = `情绪曲线_${Date.now()}.svg`;
+          link.href = URL.createObjectURL(blob);
+          link.click();
+      });
+
+      function canvasToSVG() {
+          let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">`;
+          svg += `<rect width="100%" height="100%" fill="white"/>`;
+          
+          if (points.length > 1) {
+              let path = `M ${points[0].x} ${points[0].y}`;
+              for (let i = 0; i < points.length - 1; i++) {
+                  const curr = points[i];
+                  const next = points[i + 1];
+                  const cp1x = curr.x + (next.x - curr.x) / 3;
+                  const cp1y = curr.y;
+                  const cp2x = curr.x + 2 * (next.x - curr.x) / 3;
+                  const cp2y = next.y;
+                  path += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${next.x} ${next.y}`;
+              }
+              svg += `<path d="${path}" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round"/>`;
+          }
+
+          points.forEach(point => {
+              const firstEmotion = allEmotions.find(e => e.name === point.emotions[0]);
+              const color = firstEmotion ? firstEmotion.color : '#95a5a6';
+              svg += `<circle cx="${point.x}" cy="${point.y}" r="15" fill="${color}" stroke="#333" stroke-width="3"/>`;
+              const emotionText = point.emotions.join('/');
+              svg += `<text x="${point.x}" y="${point.y - 25}" text-anchor="middle" font-family="Caveat, cursive" font-size="18" font-weight="bold" fill="#333">${emotionText}</text>`;
+              svg += `<text x="${point.x}" y="${point.y + 35}" text-anchor="middle" font-family="Caveat, cursive" font-size="16" fill="#555">${point.trigger}</text>`;
+          });
+
+          svg += '</svg>';
+          return svg;
+      }
+
+      overlay.addEventListener('click', closeEditPanel);
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('load', () => {
+          resizeCanvas();
+          initExample();
+      });
+  </script>
+</body>
+</html>
